@@ -36,9 +36,8 @@ import { AuthService } from '../../../core/auth/auth.service';
                 [(ngModel)]="email"
                 name="email"
                 required
-                autocomplete="email"
+                autocomplete="username"
                 class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition"
-                placeholder="admin@pkour.it"
               />
             </div>
             <div class="space-y-1">
@@ -77,6 +76,14 @@ export class LoginComponent {
   password = '';
   error = signal<string | null>(null);
 
+  constructor() {
+    const remembered = this.auth.getRememberedCredentials();
+    if (remembered) {
+      this.email = remembered.email;
+      this.password = remembered.password;
+    }
+  }
+
   onSubmit(): void {
     if (!this.email || !this.password) return;
     this.error.set(null);
@@ -97,6 +104,10 @@ export class LoginComponent {
         });
       },
       error: (err) => {
+        if (err?.message === 'missing_session_token') {
+          this.error.set('Login riuscito ma il token di sessione non è disponibile. Aggiorna l\'app.');
+          return;
+        }
         const msg = err?.error?.error ?? $localize`:@@login.error:Credenziali non valide`;
         this.error.set(msg);
       },

@@ -146,15 +146,25 @@ export interface ManagerStats {
 export type BugReportArea =
   | 'add_spot'
   | 'auth'
+  | 'community'
+  | 'created_spots'
+  | 'donate'
+  | 'edit_spot'
+  | 'events'
+  | 'generic'
   | 'home'
+  | 'jams'
+  | 'map'
+  | 'onboarding'
   | 'profile'
+  | 'reported_spots'
   | 'settings'
-  | 'spots'
   | 'spot_detail'
+  | 'spots'
   | 'trick_attempts'
   | 'trick_detail'
   | 'tricks'
-  | 'generic';
+  | 'visited_spots';
 
 export interface BugReport {
   id: number;

@@ -1,7 +1,7 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
@@ -16,15 +16,38 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       })
     : req.clone({ withCredentials: true });
 
+  const isAuthEndpoint =
+    req.url.includes('/api/admin/login') || req.url.includes('/api/admin/session');
+
   return next(cloned).pipe(
-    catchError((err) => {
-      if (err.status === 401 && !req.url.includes('/api/admin/login')) {
-        auth.clearUser();
-        if (!router.url.startsWith('/login')) {
-          router.navigate(['/login']);
-        }
+    catchError((err: unknown) => {
+      const status = err instanceof HttpErrorResponse ? err.status : 0;
+      if (status !== 401 || isAuthEndpoint) {
+        return throwError(() => err);
       }
-      return throwError(() => err);
+
+      // Silent reconnect with remembered credentials, then retry once.
+      return auth.tryReconnect().pipe(
+        switchMap((ok) => {
+          if (!ok) {
+            auth.clearUser();
+            if (!router.url.startsWith('/login')) {
+              router.navigate(['/login']);
+            }
+            return throwError(() => err);
+          }
+
+          const refreshed = auth.getAuthToken();
+          const retry = refreshed
+            ? req.clone({
+                withCredentials: true,
+                setHeaders: { Authorization: `Bearer ${refreshed}` },
+              })
+            : req.clone({ withCredentials: true });
+
+          return next(retry);
+        }),
+      );
     }),
   );
 };

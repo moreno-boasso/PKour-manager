@@ -134,15 +134,25 @@ export class BugsModerationComponent implements OnInit {
   readonly areaOptions: { value: BugReportArea; label: string }[] = [
     { value: 'add_spot', label: 'Aggiungi spot' },
     { value: 'auth', label: 'Auth' },
+    { value: 'community', label: 'Community' },
+    { value: 'created_spots', label: 'Spot creati' },
+    { value: 'donate', label: 'Donazioni' },
+    { value: 'edit_spot', label: 'Modifica spot' },
+    { value: 'events', label: 'Eventi' },
+    { value: 'generic', label: 'Generico' },
     { value: 'home', label: 'Home' },
+    { value: 'jams', label: 'Jam' },
+    { value: 'map', label: 'Mappa' },
+    { value: 'onboarding', label: 'Onboarding' },
     { value: 'profile', label: 'Profilo' },
+    { value: 'reported_spots', label: 'Spot segnalati' },
     { value: 'settings', label: 'Impostazioni' },
-    { value: 'spots', label: 'Spot' },
     { value: 'spot_detail', label: 'Dettaglio spot' },
+    { value: 'spots', label: 'Spot' },
     { value: 'trick_attempts', label: 'Tentativi trick' },
     { value: 'trick_detail', label: 'Dettaglio trick' },
     { value: 'tricks', label: 'Tricks' },
-    { value: 'generic', label: 'Generico' },
+    { value: 'visited_spots', label: 'Spot visitati' },
   ];
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
