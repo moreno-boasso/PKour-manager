@@ -17,6 +17,8 @@ import {
   CommunityBanSeverity,
   CommunityItemStatus,
   CreateEventBody,
+  MapBounds,
+  MapSpot,
   ManagerPhoto,
   ManagerReport,
   ManagerReview,
@@ -294,6 +296,16 @@ export class AdminApiService {
         this.cache.invalidate(`event-detail-${id}`);
         this.cache.invalidate('stats');
       })
+    );
+  }
+
+  /** Approved spots inside a map viewport — only map fields, nearest to center first. */
+  getMapSpots(bounds: MapBounds, limit = 50): Observable<{ data: MapSpot[]; truncated: boolean }> {
+    let params = new HttpParams().set('limit', limit);
+    for (const [k, v] of Object.entries(bounds)) params = params.set(k, v.toFixed(5));
+    return this.http.get<{ data: MapSpot[]; truncated: boolean }>(
+      `${this.base}/api/manager/map-spots`,
+      { params }
     );
   }
 

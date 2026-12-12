@@ -355,3 +355,19 @@ export interface CreateEventBody {
   category?: AdminEventCategory | null;
   locations: CreateEventLocationInput[];
 }
+
+// ── Spot nella viewport della mappa (payload minimo) ────────────
+export interface MapSpot {
+  id: number;
+  nome: string;
+  tipo: string | null;
+  lat: number;
+  lon: number;
+}
+
+export interface MapBounds {
+  sw_lat: number;
+  sw_lon: number;
+  ne_lat: number;
+  ne_lon: number;
+}
