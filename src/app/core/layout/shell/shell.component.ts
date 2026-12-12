@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterModule, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 
 interface NavItem {
@@ -14,6 +16,7 @@ interface NavItem {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, RouterModule, RouterLinkActive],
+  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   styles: [`
     :host { display: contents; }
     aside { background: var(--bg2); border-right: 1px solid var(--border); }
@@ -23,10 +26,8 @@ interface NavItem {
     .logo-box { background: var(--accent); box-shadow: 0 0 16px var(--glow); }
     .user-area { border-top: 1px solid var(--border); }
     header { background: var(--bg2); border-bottom: 1px solid var(--border); }
-    nav.bottom-nav { background: var(--bg2); border-top: 1px solid var(--border); }
-    .bottom-nav-link { color: var(--text-muted); }
-    .bottom-nav-link:hover { color: var(--text-dim); }
-    .bottom-nav-link.active-mobile { color: var(--accent-light); }
+    .mobile-menu { background: var(--bg2); border-bottom: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+    .backdrop { background: rgba(0,0,0,.55); }
     main { background: var(--bg); }
     .eyebrow { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
   `],
@@ -79,37 +80,60 @@ interface NavItem {
 
       <!-- Main content -->
       <div class="flex-1 flex flex-col overflow-hidden">
-        <!-- Mobile header -->
-        <header class="md:hidden flex items-center justify-between px-4 py-3">
-          <div class="flex items-center gap-2">
-            <img src="PKour Logo royal teal.png" alt="PKour" class="h-7 w-auto" />
-            <div class="eyebrow">MANAGER</div>
-          </div>
-          <button (click)="logout()" style="color:var(--text-muted)">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-            </svg>
-          </button>
-        </header>
+        <!-- Mobile header + dropdown menu -->
+        <div class="md:hidden relative z-40">
+          <header class="flex items-center justify-between gap-3 px-4 py-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="PKour Logo royal teal.png" alt="PKour" class="h-7 w-auto shrink-0" />
+              <span class="text-sm font-medium truncate" style="color:var(--text)">
+                {{ currentItem()?.icon }} {{ currentItem()?.label }}
+              </span>
+            </div>
+            <button type="button" (click)="toggleMenu()" class="p-1.5 rounded-lg" style="color:var(--text-dim)"
+                    [attr.aria-expanded]="menuOpen()" aria-controls="mobile-menu"
+                    [attr.aria-label]="menuOpen() ? 'Chiudi menu' : 'Apri menu'">
+              @if (menuOpen()) {
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              } @else {
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+              }
+            </button>
+          </header>
+
+          @if (menuOpen()) {
+            <div class="backdrop fixed inset-0 top-[52px]" (click)="menuOpen.set(false)"></div>
+            <nav id="mobile-menu" class="mobile-menu absolute inset-x-0 top-full max-h-[75vh] overflow-y-auto px-2 py-2">
+              <div class="grid grid-cols-2 gap-0.5">
+                @for (item of navItems; track item.path) {
+                  <a
+                    [routerLink]="item.path"
+                    routerLinkActive="active"
+                    [routerLinkActiveOptions]="{ exact: item.path === 'dashboard' }"
+                    (click)="menuOpen.set(false)"
+                    class="nav-link flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium"
+                  >
+                    <span class="text-base leading-none w-5 text-center">{{ item.icon }}</span>
+                    <span>{{ item.label }}</span>
+                  </a>
+                }
+              </div>
+              <div class="user-area mt-2 pt-2 flex items-center justify-between gap-3 px-3">
+                <span class="text-xs truncate" style="color:var(--text-dim)">{{ auth.currentUser()?.email }}</span>
+                <button type="button" (click)="logout()" class="btn-ghost !px-2 !py-1 text-xs">Logout</button>
+              </div>
+            </nav>
+          }
+        </div>
 
         <!-- Page content -->
         <main class="flex-1 overflow-y-auto">
           <router-outlet />
         </main>
 
-        <!-- Mobile bottom nav -->
-        <nav class="bottom-nav md:hidden flex safe-bottom">
-          @for (item of navItems; track item.path) {
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="active-mobile"
-              class="bottom-nav-link flex-1 flex flex-col items-center gap-1 py-2.5 text-xs transition-colors"
-            >
-              <span class="text-lg leading-none">{{ item.icon }}</span>
-              <span class="text-[10px] font-mono">{{ item.shortLabel }}</span>
-            </a>
-          }
-        </nav>
       </div>
     </div>
   `,
@@ -117,19 +141,49 @@ interface NavItem {
 export class ShellComponent {
   readonly auth = inject(AuthService);
 
-  readonly navItems: (NavItem & { shortLabel: string })[] = [
-    { path: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: '🏠' },
-    { path: 'spots', label: 'Spot', shortLabel: 'Spot', icon: '📍' },
-    { path: 'events', label: 'Eventi', shortLabel: 'Eventi', icon: '📅' },
-    { path: 'jams', label: 'Jam', shortLabel: 'Jam', icon: '🤝' },
-    { path: 'reviews', label: 'Recensioni', shortLabel: 'Review', icon: '⭐' },
-    { path: 'reports', label: 'Segnalazioni', shortLabel: 'Abuse', icon: '🚩' },
-    { path: 'bugs', label: 'Bug', shortLabel: 'Bug', icon: '🐛' },
-    { path: 'bans', label: 'Ban', shortLabel: 'Ban', icon: '⛔' },
-    { path: 'spot-status', label: 'Stato spot', shortLabel: 'Stato', icon: '⚠️' },
-    { path: 'photos', label: 'Foto', shortLabel: 'Foto', icon: '📷' },
-    { path: 'tricks', label: 'Tricks', shortLabel: 'Tricks', icon: '🛹' },
+  private readonly router = inject(Router);
+
+  readonly navItems: NavItem[] = [
+    { path: 'dashboard', label: 'Dashboard', icon: '🏠' },
+    { path: 'spots', label: 'Spot', icon: '📍' },
+    { path: 'events', label: 'Eventi', icon: '📅' },
+    { path: 'jams', label: 'Jam', icon: '🤝' },
+    { path: 'reviews', label: 'Recensioni', icon: '⭐' },
+    { path: 'reports', label: 'Segnalazioni', icon: '🚩' },
+    { path: 'bugs', label: 'Bug', icon: '🐛' },
+    { path: 'bans', label: 'Ban', icon: '⛔' },
+    { path: 'spot-status', label: 'Stato spot', icon: '⚠️' },
+    { path: 'photos', label: 'Foto', icon: '📷' },
+    { path: 'tricks', label: 'Tricks', icon: '🛹' },
   ];
+
+  readonly menuOpen = signal(false);
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+
+  /** Nav item matching the first URL segment (e.g. /events/new → Eventi). */
+  readonly currentItem = computed(() => {
+    const segment = this.url().split(/[/?#]/).filter(Boolean)[0] ?? 'dashboard';
+    return this.navItems.find((i) => i.path === segment) ?? null;
+  });
+
+  constructor() {
+    // Close the dropdown on any navigation (back button, programmatic, link).
+    this.router.events
+      .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => this.menuOpen.set(false));
+  }
+
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
 
   readonly userInitial = () => {
     const email = this.auth.currentUser()?.email ?? '';

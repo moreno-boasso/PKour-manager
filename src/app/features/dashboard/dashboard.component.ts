@@ -3,18 +3,23 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AdminApiService } from '../../core/api/admin-api.service';
 import { ManagerStats } from '../../shared/models/admin.model';
+import { UserGrowthComponent } from './user-growth.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, UserGrowthComponent],
   template: `
     <div class="p-6 space-y-6">
       <div>
         <h1 class="text-2xl font-bold text-gray-900" i18n="@@dashboard.title">Dashboard</h1>
-        <p class="text-sm text-gray-500 mt-1" i18n="@@dashboard.subtitle">Panoramica moderazione contenuti PKour</p>
+        <p class="text-sm text-gray-500 mt-1" i18n="@@dashboard.subtitle">Panoramica utenti e moderazione contenuti PKour</p>
       </div>
+
+      <app-user-growth />
+
+      <h2 class="text-lg font-semibold text-gray-900" i18n="@@dashboard.moderation">Moderazione</h2>
 
       @if (loading()) {
         <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">

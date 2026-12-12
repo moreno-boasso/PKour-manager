@@ -47,6 +47,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/photos/photos-moderation/photos-moderation.component').then(m => m.PhotosModerationComponent),
       },
       {
+        path: 'events/new',
+        loadComponent: () =>
+          import('./features/events/event-create/event-create.component').then(
+            (m) => m.EventCreateComponent
+          ),
+      },
+      {
         path: 'events',
         loadComponent: () =>
           import('./features/events/events-moderation/events-moderation.component').then(

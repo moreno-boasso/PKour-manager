@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdminApiService } from '../../../core/api/admin-api.service';
 import { AdminEvent, CommunityItemStatus } from '../../../shared/models/admin.model';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -13,12 +13,15 @@ type Tab = CommunityItemStatus;
   selector: 'app-events-moderation',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="p-6 space-y-6">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">Moderazione Eventi</h1>
-        <p class="text-sm text-gray-500 mt-1">{{ total() }} eventi trovati</p>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">Moderazione Eventi</h1>
+          <p class="text-sm text-gray-500 mt-1">{{ total() }} eventi trovati</p>
+        </div>
+        <a routerLink="/events/new" class="btn-primary">+ Nuovo evento</a>
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
@@ -225,6 +228,10 @@ export class EventsModerationComponent implements OnInit {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
+    const rawTab = this.route.snapshot.queryParamMap.get('tab');
+    if (this.tabs.some((t) => t.value === rawTab)) {
+      this.activeTab.set(rawTab as Tab);
+    }
     this.load();
     const rawId = this.route.snapshot.queryParamMap.get('id');
     const id = rawId ? Number(rawId) : NaN;

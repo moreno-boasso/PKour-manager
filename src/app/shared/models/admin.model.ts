@@ -308,3 +308,50 @@ export interface AdminJam {
   participants_count: number;
   locations?: AdminCommunityLocation[];
 }
+
+// ── Crescita utenti ─────────────────────────────────────────────
+export type UserGrowthGranularity = 'day' | 'week' | 'month' | 'year';
+
+export interface UserGrowthPeriod {
+  current: number;
+  previous: number;
+}
+
+export interface UserGrowthPoint {
+  bucket: string;
+  new_users: number;
+  cumulative: number;
+}
+
+export interface UserGrowthResponse {
+  granularity: UserGrowthGranularity;
+  summary: {
+    total: number;
+    periods: Record<UserGrowthGranularity, UserGrowthPeriod>;
+  };
+  series: UserGrowthPoint[];
+}
+
+// ── Creazione evento (manager) ──────────────────────────────────
+export interface CreateEventLocationInput {
+  spot_id?: number | null;
+  nome?: string | null;
+  address?: string | null;
+  lat?: number;
+  lon?: number;
+  is_primary: boolean;
+}
+
+export interface CreateEventBody {
+  nome: string;
+  note?: string | null;
+  starts_at: string;
+  ends_at: string;
+  link_evento?: string | null;
+  contatto: string;
+  costo_amount?: number | null;
+  costo_currency?: string | null;
+  costo_label?: 'FREE' | 'PAID' | null;
+  category?: AdminEventCategory | null;
+  locations: CreateEventLocationInput[];
+}

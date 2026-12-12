@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { from, Observable, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AbuseReport,
@@ -16,6 +16,7 @@ import {
   CommunityBan,
   CommunityBanSeverity,
   CommunityItemStatus,
+  CreateEventBody,
   ManagerPhoto,
   ManagerReport,
   ManagerReview,
@@ -23,6 +24,8 @@ import {
   ModerationStatus,
   PaginatedResponse,
   TopReportedUser,
+  UserGrowthGranularity,
+  UserGrowthResponse,
 } from '../../shared/models/admin.model';
 import { CacheService } from '../cache/cache.service';
 
@@ -42,6 +45,15 @@ export class AdminApiService {
       'stats',
       this.http.get<ManagerStats>(`${this.base}/api/manager/stats`),
       this.CACHE_TTL
+    );
+  }
+
+  getUserGrowth(granularity: UserGrowthGranularity): Observable<UserGrowthResponse> {
+    const params = new HttpParams().set('granularity', granularity);
+    return this.cache.wrap(
+      `user-growth-${granularity}`,
+      this.http.get<UserGrowthResponse>(`${this.base}/api/manager/stats/users`, { params }),
+      60_000
     );
   }
 
@@ -283,6 +295,49 @@ export class AdminApiService {
         this.cache.invalidate('stats');
       })
     );
+  }
+
+  createEvent(body: CreateEventBody): Observable<AdminEvent> {
+    return this.http.post<AdminEvent>(`${this.base}/api/manager/events`, body).pipe(
+      tap(() => {
+        this.cache.invalidate('events-');
+        this.cache.invalidate('stats');
+      })
+    );
+  }
+
+  /** Presigned upload to R2 via the existing /api/events banner endpoints (admin is the event owner). */
+  uploadEventBanner(eventId: number, file: File): Observable<{ banner_url: string }> {
+    return this.http
+      .post<{ uploadUrl: string; publicUrl: string; objectKey: string }>(
+        `${this.base}/api/events/${eventId}/banner/upload-init`,
+        { mimeType: file.type, size: file.size }
+      )
+      .pipe(
+        // fetch (not HttpClient) so the auth interceptor doesn't add headers/credentials to the R2 URL
+        switchMap((init) =>
+          from(
+            fetch(init.uploadUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': file.type },
+              body: file,
+            }).then((r) => {
+              if (!r.ok) throw new Error(`Upload banner fallito (${r.status})`);
+              return init;
+            })
+          )
+        ),
+        switchMap((init) =>
+          this.http.post<{ banner_url: string }>(
+            `${this.base}/api/events/${eventId}/banner/upload-complete`,
+            { objectKey: init.objectKey, publicUrl: init.publicUrl }
+          )
+        ),
+        tap(() => {
+          this.cache.invalidate('events-');
+          this.cache.invalidate(`event-detail-${eventId}`);
+        })
+      );
   }
 
   getJams(
