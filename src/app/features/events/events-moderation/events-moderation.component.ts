@@ -188,6 +188,9 @@ type Tab = CommunityItemStatus;
               </div>
 
               <div class="flex gap-2 pt-2">
+                @if (e.status !== 'ended') {
+                  <a [routerLink]="['/events', e.id, 'edit']" class="btn-ghost flex-1 border border-gray-200">Modifica</a>
+                }
                 @if (e.status === 'pending') {
                   <button (click)="approveDetail()" class="btn-primary flex-1">Approva</button>
                   <button (click)="rejectDetail()" class="btn-danger flex-1">Rifiuta</button>

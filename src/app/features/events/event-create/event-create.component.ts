@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AdminApiService } from '../../../core/api/admin-api.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import {
+  AdminEvent,
   AdminEventCategory,
   CreateEventBody,
   CreateEventLocationInput,
@@ -36,12 +37,24 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
     .field[type="datetime-local"] { color-scheme: dark; }
   `],
   template: `
+    @if (!ready()) {
+      <div class="p-4 md:p-6 space-y-4 max-w-3xl">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="card p-5 animate-pulse space-y-3">
+            <div class="h-4 bg-gray-200 rounded w-1/3"></div>
+            <div class="h-9 bg-gray-200 rounded w-full"></div>
+          </div>
+        }
+      </div>
+    } @else {
     <form class="p-4 md:p-6 space-y-6 max-w-3xl" (ngSubmit)="submit()">
       <div class="flex items-center gap-3">
         <a routerLink="/events" class="btn-ghost !px-2">←</a>
         <div>
-          <h1 class="text-2xl font-bold text-gray-900">Nuovo evento</h1>
-          <p class="text-sm text-gray-500 mt-1">Gli eventi creati dal manager sono pubblicati subito</p>
+          <h1 class="text-2xl font-bold text-gray-900">{{ editId ? 'Modifica evento' : 'Nuovo evento' }}</h1>
+          <p class="text-sm text-gray-500 mt-1">
+            {{ editId ? 'Le modifiche sono applicate subito, lo stato dell’evento non cambia' : 'Gli eventi creati dal manager sono pubblicati subito' }}
+          </p>
         </div>
       </div>
 
@@ -112,7 +125,7 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
 
       <div class="card p-5 space-y-4">
         <h2 class="text-sm font-semibold text-gray-900">Luogo *</h2>
-        <app-location-picker (locationChange)="location.set($event)" />
+        <app-location-picker [initial]="initialLocation()" (locationChange)="location.set($event)" />
         <div class="grid md:grid-cols-2 gap-4">
           <div>
             <label for="luogo">Nome luogo</label>
@@ -129,8 +142,8 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
         <h2 class="text-sm font-semibold text-gray-900">Banner</h2>
         <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                class="text-sm text-gray-700" (change)="onBanner($event)" />
-        @if (bannerPreview()) {
-          <img [src]="bannerPreview()" alt="Anteprima banner" class="max-h-48 rounded-lg object-cover" />
+        @if (bannerPreview() ?? existingBanner(); as src) {
+          <img [src]="src" alt="Anteprima banner" class="max-h-48 rounded-lg object-cover" />
         }
       </div>
 
@@ -141,16 +154,22 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
       <div class="flex justify-end gap-3 pb-6">
         <a routerLink="/events" class="btn-ghost">Annulla</a>
         <button type="submit" class="btn-primary" [disabled]="saving()">
-          {{ saving() ? 'Salvataggio…' : 'Pubblica evento' }}
+          {{ saving() ? 'Salvataggio…' : editId ? 'Salva modifiche' : 'Pubblica evento' }}
         </button>
       </div>
     </form>
+    }
   `,
 })
-export class EventCreateComponent {
+export class EventCreateComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** Set on /events/:id/edit, null on /events/new. */
+  readonly editId = Number(this.route.snapshot.paramMap.get('id')) || null;
+  private editStatus: string | null = null;
 
   readonly categories = CATEGORIES;
   readonly currencies = ['EUR', 'USD', 'GBP', 'CHF'];
@@ -180,6 +199,23 @@ export class EventCreateComponent {
   });
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly ready = signal(this.editId === null);
+  readonly existingBanner = signal<string | null>(null);
+  readonly initialLocation = signal<{ spot_id: number | null; nome: string | null; lat: number; lon: number } | null>(null);
+
+  ngOnInit(): void {
+    if (this.editId === null) return;
+    this.api.getEventDetail(this.editId).subscribe({
+      next: (event) => {
+        this.prefill(event);
+        this.ready.set(true);
+      },
+      error: () => {
+        this.toast.error('Evento non trovato');
+        this.router.navigate(['/events']);
+      },
+    });
+  }
 
   onBanner(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
@@ -201,7 +237,11 @@ export class EventCreateComponent {
     this.error.set(null);
     this.saving.set(true);
 
-    this.api.createEvent(this.buildBody()).subscribe({
+    const request$ = this.editId
+      ? this.api.updateEvent(this.editId, this.buildBody())
+      : this.api.createEvent(this.buildBody());
+
+    request$.subscribe({
       next: (event) => {
         const banner = this.bannerFile();
         if (!banner) {
@@ -211,14 +251,14 @@ export class EventCreateComponent {
         this.api.uploadEventBanner(event.id, banner).subscribe({
           next: () => this.done(),
           error: () => {
-            this.toast.error('Evento creato, ma il caricamento del banner è fallito');
+            this.toast.error(`Evento ${this.editId ? 'salvato' : 'creato'}, ma il caricamento del banner è fallito`);
             this.done(false);
           },
         });
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(err.error?.error ?? 'Errore nella creazione evento');
+        this.error.set(err.error?.error ?? (this.editId ? 'Errore nel salvataggio' : 'Errore nella creazione evento'));
       },
     });
   }
@@ -262,7 +302,45 @@ export class EventCreateComponent {
 
   private done(showSuccess = true): void {
     this.saving.set(false);
+    if (this.editId) {
+      if (showSuccess) this.toast.success('Modifiche salvate');
+      this.router.navigate(['/events'], { queryParams: { tab: this.editStatus ?? 'approved', id: this.editId } });
+      return;
+    }
     if (showSuccess) this.toast.success('Evento pubblicato');
     this.router.navigate(['/events'], { queryParams: { tab: 'approved' } });
   }
+
+  private prefill(e: AdminEvent): void {
+    this.editStatus = e.status;
+    this.nome = e.nome;
+    this.category = (CATEGORIES.some((c) => c.value === e.category) ? e.category : null) as AdminEventCategory | null;
+    this.contatto = e.contatto ?? '';
+    this.startsAt = toDatetimeLocal(e.starts_at);
+    this.endsAt = toDatetimeLocal(e.ends_at);
+    this.note = e.note ?? '';
+    this.link = e.link_evento ?? '';
+
+    const label = (e.costo_label ?? '').toUpperCase();
+    const paid = label === 'PAID' || (label !== 'FREE' && (e.costo_amount ?? 0) > 0);
+    this.costoLabel.set(paid ? 'PAID' : 'FREE');
+    this.costoAmount = e.costo_amount;
+    this.costoCurrency = e.costo_currency ?? 'EUR';
+
+    this.existingBanner.set(e.banner_url);
+
+    const loc = e.locations?.find((l) => l.is_primary) ?? e.locations?.[0] ?? e.location_primary;
+    if (loc) {
+      this.initialLocation.set({ spot_id: loc.spot_id, nome: loc.nome, lat: loc.lat, lon: loc.lon });
+      this.placeName = loc.spot_id ? '' : (loc.nome ?? '');
+      this.address = loc.address ?? '';
+    }
+  }
+}
+
+/** ISO timestamp → value for <input type="datetime-local"> in the browser's local time. */
+function toDatetimeLocal(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

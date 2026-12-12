@@ -54,6 +54,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'events/:id/edit',
+        loadComponent: () =>
+          import('./features/events/event-create/event-create.component').then(
+            (m) => m.EventCreateComponent
+          ),
+      },
+      {
         path: 'events',
         loadComponent: () =>
           import('./features/events/events-moderation/events-moderation.component').then(

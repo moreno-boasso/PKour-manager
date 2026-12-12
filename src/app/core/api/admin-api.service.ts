@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { from, Observable, switchMap, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AbuseReport,
@@ -318,33 +318,22 @@ export class AdminApiService {
     );
   }
 
-  /** Presigned upload to R2 via the existing /api/events banner endpoints (admin is the event owner). */
+  updateEvent(id: number, body: CreateEventBody): Observable<AdminEvent> {
+    return this.http.patch<AdminEvent>(`${this.base}/api/manager/events/${id}`, body).pipe(
+      tap(() => {
+        this.cache.invalidate('events-');
+        this.cache.invalidate(`event-detail-${id}`);
+      })
+    );
+  }
+
+  /** Banner goes through the backend (raw body) — no direct browser → R2 PUT, so no bucket CORS needed. */
   uploadEventBanner(eventId: number, file: File): Observable<{ banner_url: string }> {
     return this.http
-      .post<{ uploadUrl: string; publicUrl: string; objectKey: string }>(
-        `${this.base}/api/events/${eventId}/banner/upload-init`,
-        { mimeType: file.type, size: file.size }
-      )
+      .put<{ banner_url: string }>(`${this.base}/api/manager/events/${eventId}/banner`, file, {
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      })
       .pipe(
-        // fetch (not HttpClient) so the auth interceptor doesn't add headers/credentials to the R2 URL
-        switchMap((init) =>
-          from(
-            fetch(init.uploadUrl, {
-              method: 'PUT',
-              headers: { 'Content-Type': file.type },
-              body: file,
-            }).then((r) => {
-              if (!r.ok) throw new Error(`Upload banner fallito (${r.status})`);
-              return init;
-            })
-          )
-        ),
-        switchMap((init) =>
-          this.http.post<{ banner_url: string }>(
-            `${this.base}/api/events/${eventId}/banner/upload-complete`,
-            { objectKey: init.objectKey, publicUrl: init.publicUrl }
-          )
-        ),
         tap(() => {
           this.cache.invalidate('events-');
           this.cache.invalidate(`event-detail-${eventId}`);

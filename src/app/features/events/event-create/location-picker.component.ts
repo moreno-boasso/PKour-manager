@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -102,6 +103,9 @@ export class LocationPickerComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly mapEl = viewChild.required<ElementRef<HTMLDivElement>>('mapEl');
 
+  /** Starting point (edit mode): linked spot when spot_id is set, otherwise a free point. */
+  readonly initial = input<{ spot_id: number | null; nome: string | null; lat: number; lon: number } | null>(null);
+
   /** Emits the location payload (or null when nothing is selected). */
   readonly locationChange = output<CreateEventLocationInput | null>();
 
@@ -132,6 +136,15 @@ export class LocationPickerComponent implements AfterViewInit {
       this.selectedSpot.set(null);
       this.setPoint(e.latlng.lat, e.latlng.lng);
     });
+
+    const start = this.initial();
+    if (start) {
+      if (start.spot_id != null) {
+        this.selectedSpot.set({ id: start.spot_id, nome: start.nome ?? `Spot #${start.spot_id}`, lat: start.lat, lon: start.lon });
+      }
+      this.setPoint(start.lat, start.lon);
+      this.map.setView([start.lat, start.lon], 15);
+    }
 
     // Viewport loading: debounce pans/zooms, cancel stale requests (switchMap).
     this.viewport$
