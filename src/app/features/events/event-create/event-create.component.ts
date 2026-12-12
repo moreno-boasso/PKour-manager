@@ -125,7 +125,7 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
 
       <div class="card p-5 space-y-4">
         <h2 class="text-sm font-semibold text-gray-900">Luogo *</h2>
-        <app-location-picker [initial]="initialLocation()" (locationChange)="location.set($event)" />
+        <app-location-picker [initial]="initialLocation()" (locationChange)="onLocation($event)" />
         <div class="grid md:grid-cols-2 gap-4">
           <div>
             <label for="luogo">Nome luogo</label>
@@ -215,6 +215,12 @@ export class EventCreateComponent implements OnInit {
         this.router.navigate(['/events']);
       },
     });
+  }
+
+  onLocation(loc: CreateEventLocationInput | null): void {
+    this.location.set(loc);
+    // An address picked from the search fills the (still editable) address field.
+    if (loc?.address) this.address = loc.address.slice(0, 500);
   }
 
   onBanner(event: Event): void {

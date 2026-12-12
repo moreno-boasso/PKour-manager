@@ -29,6 +29,13 @@ const MIN_SPOTS_ZOOM = 10;
 /** Max spots per viewport request (nearest to the center first). */
 const VIEWPORT_LIMIT = 40;
 
+interface GeocodeResult {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
 type PickedSpot = Pick<MapSpot, 'id' | 'nome' | 'lat' | 'lon'>;
 
 const SPOT_STYLE: L.CircleMarkerOptions = {
@@ -59,22 +66,47 @@ const PIN_ICON = L.divIcon({
   template: `
     <div class="space-y-3">
       <div class="relative">
-        <input
-          type="search"
-          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary outline-none"
-          placeholder="Cerca uno spot esistente…"
-          [ngModel]="query()"
-          (ngModelChange)="onSearch($event)"
-        />
-        @if (results().length > 0 && query().trim()) {
-          <ul class="absolute z-[1000] mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
-            @for (spot of results(); track spot.id) {
-              <li>
-                <button type="button" (click)="selectSearchResult(spot)"
-                        class="w-full text-left px-3 py-2 text-sm text-gray-900 hover:bg-gray-100">
-                  📍 {{ spot.nome }} <span class="text-xs text-gray-500">{{ spot.tipo }}</span>
-                </button>
-              </li>
+        <div class="flex gap-2">
+          <input
+            type="search"
+            class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary outline-none"
+            placeholder="Cerca spot o indirizzo (Invio per l'indirizzo)…"
+            [ngModel]="query()"
+            (ngModelChange)="onSearch($event)"
+            (keydown.enter)="$event.preventDefault(); searchAddress()"
+          />
+          <button type="button" class="btn-ghost !px-3 border border-gray-200 text-xs whitespace-nowrap"
+                  [disabled]="!query().trim() || geocoding()" (click)="searchAddress()">
+            {{ geocoding() ? 'Cerco…' : '🔎 Indirizzo' }}
+          </button>
+        </div>
+        @if (query().trim() && (results().length > 0 || addresses() !== null)) {
+          <ul class="absolute z-[1000] mt-1 w-full max-h-72 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+            @if (results().length > 0) {
+              <li class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-gray-500">Spot PKour</li>
+              @for (spot of results(); track spot.id) {
+                <li>
+                  <button type="button" (click)="selectSearchResult(spot)"
+                          class="w-full text-left px-3 py-2 text-sm text-gray-900 hover:bg-gray-100">
+                    📍 {{ spot.nome }} <span class="text-xs text-gray-500">{{ spot.tipo }}</span>
+                  </button>
+                </li>
+              }
+            }
+            @if (addresses(); as list) {
+              <li class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-gray-500">Indirizzi</li>
+              @for (a of list; track a.place_id) {
+                <li>
+                  <button type="button" (click)="selectAddress(a)"
+                          class="w-full text-left px-3 py-2 text-sm text-gray-900 hover:bg-gray-100">
+                    🏠 {{ a.display_name }}
+                  </button>
+                </li>
+              } @empty {
+                <li class="px-3 py-2 text-sm text-gray-500">Nessun indirizzo trovato</li>
+              }
+            } @else if (results().length > 0) {
+              <li class="px-3 py-2 text-xs text-gray-500">Premi Invio per cercare anche come indirizzo</li>
             }
           </ul>
         }
@@ -90,7 +122,7 @@ const PIN_ICON = L.divIcon({
         } @else if (point(); as p) {
           <span class="text-gray-700 font-mono">{{ p.lat.toFixed(5) }}, {{ p.lon.toFixed(5) }}</span>
         } @else {
-          <span class="text-gray-500">Clicca sulla mappa o scegli uno spot</span>
+          <span class="text-gray-500">Cerca uno spot o un indirizzo, oppure clicca sulla mappa</span>
         }
         <button type="button" class="btn-ghost !px-2 !py-1 text-xs" (click)="useMyPosition()">📡 La mia posizione</button>
       </div>
@@ -113,8 +145,13 @@ export class LocationPickerComponent implements AfterViewInit {
   readonly results = signal<AdminSpot[]>([]);
   readonly selectedSpot = signal<PickedSpot | null>(null);
   readonly point = signal<{ lat: number; lon: number } | null>(null);
+  /** Geocoding results; null = no address search done for the current query. */
+  readonly addresses = signal<GeocodeResult[] | null>(null);
+  readonly geocoding = signal(false);
   readonly spotsHint = signal('Avvicina la mappa per vedere gli spot');
 
+  /** Label of the last chosen address; cleared when the pin is moved by hand. */
+  private pickedAddress: string | null = null;
   private map?: L.Map;
   private pin?: L.Marker;
   private spotLayer = L.layerGroup();
@@ -134,6 +171,7 @@ export class LocationPickerComponent implements AfterViewInit {
 
     this.map.on('click', (e: L.LeafletMouseEvent) => {
       this.selectedSpot.set(null);
+      this.pickedAddress = null;
       this.setPoint(e.latlng.lat, e.latlng.lng);
     });
 
@@ -180,6 +218,7 @@ export class LocationPickerComponent implements AfterViewInit {
 
   onSearch(value: string): void {
     this.query.set(value);
+    this.addresses.set(null);
     if (this.searchTimer) clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.searchSpots(value.trim()), 300);
   }
@@ -189,7 +228,41 @@ export class LocationPickerComponent implements AfterViewInit {
     this.selectSpot({ id: spot.id, nome: spot.nome, lat: spot.posizione.lat, lon: spot.posizione.lon });
   }
 
+  /** Address → coordinates via Nominatim (OSM). Explicit action only: their policy forbids search-as-you-type. */
+  async searchAddress(): Promise<void> {
+    const q = this.query().trim();
+    if (!q || this.geocoding()) return;
+    this.geocoding.set(true);
+    try {
+      const url =
+        'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0' +
+        `&accept-language=it&q=${encodeURIComponent(q)}`;
+      // fetch, not HttpClient: the auth interceptor must not send the admin token to a third party.
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as GeocodeResult[];
+      if (this.query().trim() === q) this.addresses.set(data);
+    } catch {
+      if (this.query().trim() === q) this.addresses.set([]);
+    } finally {
+      this.geocoding.set(false);
+    }
+  }
+
+  selectAddress(a: GeocodeResult): void {
+    const lat = Number(a.lat);
+    const lon = Number(a.lon);
+    this.query.set('');
+    this.results.set([]);
+    this.addresses.set(null);
+    this.selectedSpot.set(null);
+    this.pickedAddress = a.display_name;
+    this.setPoint(lat, lon);
+    this.map?.setView([lat, lon], 17);
+  }
+
   selectSpot(spot: PickedSpot): void {
+    this.pickedAddress = null;
     this.selectedSpot.set(spot);
     this.query.set('');
     this.setPoint(spot.lat, spot.lon);
@@ -204,6 +277,7 @@ export class LocationPickerComponent implements AfterViewInit {
   useMyPosition(): void {
     navigator.geolocation?.getCurrentPosition((pos) => {
       this.selectedSpot.set(null);
+      this.pickedAddress = null;
       this.setPoint(pos.coords.latitude, pos.coords.longitude);
       this.map?.setView([pos.coords.latitude, pos.coords.longitude], 15);
     });
@@ -219,6 +293,7 @@ export class LocationPickerComponent implements AfterViewInit {
       this.pin.on('dragend', () => {
         const ll = this.pin!.getLatLng();
         this.selectedSpot.set(null);
+        this.pickedAddress = null;
         this.point.set({ lat: ll.lat, lon: ll.lng });
         this.emit();
       });
@@ -232,7 +307,7 @@ export class LocationPickerComponent implements AfterViewInit {
     if (spot) {
       this.locationChange.emit({ spot_id: spot.id, nome: spot.nome, is_primary: true });
     } else if (p) {
-      this.locationChange.emit({ lat: p.lat, lon: p.lon, is_primary: true });
+      this.locationChange.emit({ lat: p.lat, lon: p.lon, address: this.pickedAddress, is_primary: true });
     } else {
       this.locationChange.emit(null);
     }
