@@ -7,7 +7,6 @@ import {
   AbuseReportStatus,
   AbuseReportTargetType,
   AdminEvent,
-  AdminJam,
   AdminSpot,
   AdminSpotDetail,
   AdminUserSearchHit,
@@ -339,75 +338,6 @@ export class AdminApiService {
           this.cache.invalidate(`event-detail-${eventId}`);
         })
       );
-  }
-
-  getJams(
-    status: CommunityItemStatus,
-    limit: number,
-    offset: number,
-    q?: string
-  ): Observable<PaginatedResponse<AdminJam>> {
-    let params = new HttpParams()
-      .set('status', status)
-      .set('limit', limit)
-      .set('offset', offset);
-    if (q) params = params.set('q', q);
-    const cacheKey = `jams-${status}-${limit}-${offset}-${q || ''}`;
-    return this.cache.wrap(
-      cacheKey,
-      this.http.get<PaginatedResponse<AdminJam>>(
-        `${this.base}/api/manager/jams`,
-        { params }
-      ),
-      this.CACHE_TTL
-    );
-  }
-
-  getJamDetail(id: number): Observable<AdminJam> {
-    return this.cache.wrap(
-      `jam-detail-${id}`,
-      this.http.get<AdminJam>(`${this.base}/api/manager/jams/${id}`),
-      this.DETAIL_CACHE_TTL
-    );
-  }
-
-  approveJam(id: number): Observable<unknown> {
-    return this.http
-      .patch(`${this.base}/api/manager/jams/${id}/status`, {
-        status: 'approved',
-      })
-      .pipe(
-        tap(() => {
-          this.cache.invalidate('jams-');
-          this.cache.invalidate(`jam-detail-${id}`);
-          this.cache.invalidate('stats');
-        })
-      );
-  }
-
-  rejectJam(id: number, rejectionReason: string): Observable<unknown> {
-    return this.http
-      .patch(`${this.base}/api/manager/jams/${id}/status`, {
-        status: 'rejected',
-        rejection_reason: rejectionReason,
-      })
-      .pipe(
-        tap(() => {
-          this.cache.invalidate('jams-');
-          this.cache.invalidate(`jam-detail-${id}`);
-          this.cache.invalidate('stats');
-        })
-      );
-  }
-
-  deleteJam(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/api/manager/jams/${id}`).pipe(
-      tap(() => {
-        this.cache.invalidate('jams-');
-        this.cache.invalidate(`jam-detail-${id}`);
-        this.cache.invalidate('stats');
-      })
-    );
   }
 
   getAbuseReports(

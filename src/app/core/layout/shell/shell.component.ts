@@ -147,7 +147,6 @@ export class ShellComponent {
     { path: 'dashboard', label: 'Dashboard', icon: '🏠' },
     { path: 'spots', label: 'Spot', icon: '📍' },
     { path: 'events', label: 'Eventi', icon: '📅' },
-    { path: 'jams', label: 'Jam', icon: '🤝' },
     { path: 'reviews', label: 'Recensioni', icon: '⭐' },
     { path: 'reports', label: 'Segnalazioni', icon: '🚩' },
     { path: 'bugs', label: 'Bug', icon: '🐛' },

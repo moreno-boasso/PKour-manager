@@ -36,18 +36,20 @@ export interface AdminSpotDetail {
   status: ModerationStatus;
   rejection_reason?: string | null;
   features: string[];
+  created_at?: string | null;
   visitatori_count: number;
   foto: SpotPhoto[];
   aggiunto_da: SpotUser | null;
   recensioni: SpotReview[];
   segnalazioni: SpotReport[];
-  rating: { qualita_avg: number | null; sicurezza_avg: number | null } | null;
+  rating: { qualita_avg: number | null; sicurezza_avg: number | null; count?: number } | null;
 }
 
 export interface SpotPhoto {
   id: number;
   url: string;
-  descrizione: string | null;
+  descrizione?: string | null;
+  status?: 'pending' | 'approved';
   created_at: string;
 }
 
@@ -259,6 +261,9 @@ export interface AdminCommunityLocation {
   lon: number;
   is_primary?: boolean;
   sort_order?: number;
+  /** Linked spot info (detail only). */
+  tipo?: string | null;
+  foto_principale_url?: string | null;
 }
 
 /** Optional event category API values. */

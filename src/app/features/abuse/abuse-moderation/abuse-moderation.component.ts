@@ -82,7 +82,6 @@ import { LoadingService } from '../../../core/ui/loading.service';
           <option value="">Tutti i tipi</option>
           <option value="spot">Spot</option>
           <option value="event">Eventi</option>
-          <option value="jam">Jam</option>
           <option value="user">Utenti</option>
         </select>
         <input
@@ -332,8 +331,8 @@ export class AbuseModerationComponent implements OnInit {
         return ['/spots'];
       case 'event':
         return ['/events'];
-      case 'jam':
-        return ['/jams'];
+      case 'jam': // jam removed from the manager (old reports only)
+        return null;
       case 'user':
         return null;
     }

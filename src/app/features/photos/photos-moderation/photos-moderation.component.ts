@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AdminApiService, SortField, SortOrder } from '../../../core/api/admin-api.service';
 import { ManagerPhoto, ModerationStatus } from '../../../shared/models/admin.model';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -13,7 +14,7 @@ type Tab = 'pending' | 'approved';
   selector: 'app-photos-moderation',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, EmptyStateComponent],
+  imports: [CommonModule, FormsModule, RouterLink, EmptyStateComponent],
   template: `
     <div class="p-6 space-y-6">
       <div class="flex items-start justify-between gap-4">
@@ -84,7 +85,8 @@ type Tab = 'pending' | 'approved';
               <img [src]="photo.url" [alt]="photo.spot_nome" class="w-full h-full object-cover" loading="lazy" />
               <!-- Overlay info -->
               <div class="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex flex-col justify-end p-2 opacity-0 group-hover:opacity-100">
-                <p class="text-white text-xs font-medium truncate">{{ photo.spot_nome }}</p>
+                <a [routerLink]="['/spots']" [queryParams]="{ id: photo.spot_id }" (click)="$event.stopPropagation()"
+                   class="text-white text-xs font-medium truncate hover:underline" title="Apri spot">📍 {{ photo.spot_nome }} ↗</a>
                 <p class="text-white/70 text-xs truncate">{{ photo.user_username ?? photo.user_nome ?? '—' }}</p>
               </div>
               <!-- Checkbox -->
@@ -126,7 +128,8 @@ type Tab = 'pending' | 'approved';
             <!-- Header -->
             <div class="flex items-center justify-between px-4 py-3 shrink-0" style="background:rgba(0,0,0,0.5)">
               <div class="text-sm" style="color:rgba(255,255,255,0.9)">
-                <span class="font-medium">{{ photo.spot_nome }}</span>
+                <a [routerLink]="['/spots']" [queryParams]="{ id: photo.spot_id }"
+                   class="font-medium hover:underline" title="Apri il dettaglio dello spot">📍 {{ photo.spot_nome }} ↗</a>
                 <span class="mx-2" style="color:rgba(255,255,255,0.4)">•</span>
                 <span style="color:rgba(255,255,255,0.7)">{{ photo.user_username ?? photo.user_nome ?? '—' }}</span>
               </div>
@@ -150,6 +153,7 @@ type Tab = 'pending' | 'approved';
 
             <!-- Actions Footer -->
             <div class="px-4 flex items-center justify-center gap-3 shrink-0" style="background:rgba(0,0,0,0.5);padding-top:1rem;padding-bottom:max(1rem, env(safe-area-inset-bottom))">
+              <a [routerLink]="['/spots']" [queryParams]="{ id: photo.spot_id }" class="btn-ghost px-6 py-2" style="color:rgba(255,255,255,.85)">Apri spot</a>
               @if (photo.status === 'pending') {
                 <button (click)="approveFromLightbox(photo)" class="btn-primary px-6 py-2">Approva</button>
               }

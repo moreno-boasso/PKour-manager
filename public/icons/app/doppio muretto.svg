@@ -1,0 +1,20 @@
+<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M1.75 3.93746C1.75 3.66672 1.80378 3.40706 1.8995 3.21562C1.99522 3.02418 2.12504 2.91663 2.26041 2.91663H5.32289C5.45826 2.91663 5.58809 3.02418 5.68381 3.21562C5.77953 3.40706 5.8333 3.66672 5.8333 3.93746V10.0625C5.8333 10.3332 5.77953 10.5929 5.68381 10.7843C5.58809 10.9757 5.45826 11.0833 5.32289 11.0833H2.26041C2.12504 11.0833 1.99522 10.9757 1.8995 10.7843C1.80378 10.5929 1.75 10.3332 1.75 10.0625V3.93746Z" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1.75 4.95837H5.8333" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5.8333 7H1.75" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1.75 9.04169H5.8333" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.026 2.91663V4.95829" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M4.302 4.95837V7.00004" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.77075 7V9.04167" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M4.8125 7V9.04167" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.53638 9.04169V11.0834" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8.23535 3.93746C8.23535 3.66672 8.28913 3.40706 8.38485 3.21562C8.48057 3.02418 8.61039 2.91663 8.74576 2.91663H11.8082C11.9436 2.91663 12.0734 3.02418 12.1692 3.21562C12.2649 3.40706 12.3187 3.66672 12.3187 3.93746V10.0625C12.3187 10.3332 12.2649 10.5929 12.1692 10.7843C12.0734 10.9757 11.9436 11.0833 11.8082 11.0833H8.74576C8.61039 11.0833 8.48057 10.9757 8.38485 10.7843C8.28913 10.5929 8.23535 10.3332 8.23535 10.0625V3.93746Z" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8.23535 4.95837H12.3187" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12.3187 7H8.23535" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8.23535 9.04169H12.3187" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.51123 2.91663V4.95829" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M10.7874 4.95837V7.00004" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.2561 7V9.04167" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M11.2979 7V9.04167" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M10.0217 9.04169V11.0834" stroke="black" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

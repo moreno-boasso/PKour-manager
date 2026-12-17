@@ -6,6 +6,8 @@ import { AdminApiService } from '../../../core/api/admin-api.service';
 import { AdminEvent, CommunityItemStatus } from '../../../shared/models/admin.model';
 import { ToastService } from '../../../core/ui/toast.service';
 import { LoadingService } from '../../../core/ui/loading.service';
+import { EventDetailViewComponent } from '../event-detail-view/event-detail-view.component';
+import { eventCategoryLabel, eventCostLabel } from '../../../shared/app-labels';
 
 type Tab = CommunityItemStatus;
 
@@ -13,7 +15,7 @@ type Tab = CommunityItemStatus;
   selector: 'app-events-moderation',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, EventDetailViewComponent],
   template: `
     <div class="p-6 space-y-6">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -124,80 +126,34 @@ type Tab = CommunityItemStatus;
       }
 
       @if (selected(); as e) {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" (click)="closeDetail()">
-          <div class="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" (click)="$event.stopPropagation()">
-            <div class="p-6 space-y-4">
-              <div class="flex items-start justify-between">
-                <div>
-                  <h2 class="text-lg font-bold text-gray-900">{{ e.nome }}</h2>
-                  <p class="text-sm text-gray-500">{{ statusLabel(e.status) }}</p>
+        <div class="fixed inset-0 z-50 flex" (click)="closeDetail()">
+          <div class="flex-1 bg-black/50 hidden sm:block"></div>
+          <div class="w-full sm:max-w-2xl shadow-2xl flex flex-col overflow-hidden" style="background:var(--bg2);border-left:1px solid var(--border)" (click)="$event.stopPropagation()">
+            <div class="px-5 py-4 flex items-center justify-between shrink-0" style="border-bottom:1px solid var(--border)">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h2 class="font-bold text-lg text-gray-900 truncate">{{ e.nome }}</h2>
+                  <span [class]="statusBadge(e.status)">{{ statusLabel(e.status) }}</span>
                 </div>
-                <button (click)="closeDetail()" class="text-gray-400 hover:text-gray-600 text-2xl">×</button>
+                <p class="text-xs text-gray-500 mt-0.5">Evento #{{ e.id }}</p>
               </div>
+              <button (click)="closeDetail()" class="text-2xl ml-3 shrink-0" style="color:var(--text-muted)">✕</button>
+            </div>
 
-              @if (e.banner_url) {
-                <img [src]="e.banner_url" [alt]="e.nome" class="w-full max-h-48 object-cover rounded-lg" />
+            <div class="flex-1 overflow-y-auto">
+              <app-event-detail-view [event]="e" />
+            </div>
+
+            <div class="px-5 py-4 flex gap-3 shrink-0" style="border-top:1px solid var(--border)">
+              @if (e.status !== 'ended') {
+                <a [routerLink]="['/events', e.id, 'edit']" class="btn-ghost flex-1 border border-gray-200 py-3">✎ Modifica</a>
               }
-
-              <div class="space-y-2 text-sm">
-                <p><span class="font-medium">Creator:</span> {{ e.creator.username ?? e.creator.nome ?? e.creator.id }}</p>
-                @if (e.category) {
-                  <p><span class="font-medium">Categoria:</span> {{ categoryLabel(e.category) }}</p>
-                }
-                <p><span class="font-medium">Inizio:</span> {{ e.starts_at | date:'dd/MM/yyyy HH:mm' }}</p>
-                <p><span class="font-medium">Fine:</span> {{ e.ends_at | date:'dd/MM/yyyy HH:mm' }}</p>
-                <p><span class="font-medium">Interessati:</span> {{ e.interested_count }}</p>
-                @if (e.contatto) {
-                  <p><span class="font-medium">Contatto:</span> {{ e.contatto }}</p>
-                }
-                @if (e.link_evento) {
-                  <p><span class="font-medium">Link:</span> {{ e.link_evento }}</p>
-                }
-                @if (e.costo_label || e.costo_amount != null) {
-                  <p>
-                    <span class="font-medium">Costo:</span>
-                    {{ costLabel(e) }}
-                  </p>
-                }
-                @if (e.rejection_reason) {
-                  <div class="bg-red-50 border border-red-100 rounded-lg p-3">
-                    <p class="font-medium mb-1 text-red-800">Motivo rifiuto</p>
-                    <p class="whitespace-pre-wrap text-red-700">{{ e.rejection_reason }}</p>
-                  </div>
-                }
-                @if (e.note) {
-                  <div class="bg-gray-50 rounded-lg p-3">
-                    <p class="font-medium mb-1">Descrizione</p>
-                    <p class="whitespace-pre-wrap text-gray-800">{{ e.note }}</p>
-                  </div>
-                }
-                @if (e.locations && e.locations.length > 0) {
-                  <div>
-                    <p class="font-medium mb-1">Luoghi</p>
-                    <ul class="list-disc pl-5 text-gray-700 space-y-1">
-                      @for (loc of e.locations; track loc.id) {
-                        <li>
-                          {{ loc.nome || (loc.lat | number:'1.4-4') + ', ' + (loc.lon | number:'1.4-4') }}
-                          @if (loc.spot_id) { <span class="text-xs text-teal-700">· spot #{{ loc.spot_id }}</span> }
-                          @if (loc.is_primary) { <span class="text-xs text-gray-400">(primary)</span> }
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                }
-              </div>
-
-              <div class="flex gap-2 pt-2">
-                @if (e.status !== 'ended') {
-                  <a [routerLink]="['/events', e.id, 'edit']" class="btn-ghost flex-1 border border-gray-200">Modifica</a>
-                }
-                @if (e.status === 'pending') {
-                  <button (click)="approveDetail()" class="btn-primary flex-1">Approva</button>
-                  <button (click)="rejectDetail()" class="btn-danger flex-1">Rifiuta</button>
-                } @else {
-                  <button (click)="hardDeleteDetail()" class="btn-danger flex-1">Elimina</button>
-                }
-              </div>
+              @if (e.status === 'pending') {
+                <button (click)="approveDetail()" class="btn-primary flex-1 py-3">✓ Approva</button>
+                <button (click)="rejectDetail()" class="btn-danger flex-1 py-3">✕ Rifiuta</button>
+              } @else {
+                <button (click)="hardDeleteDetail()" class="btn-danger flex-1 py-3">Elimina</button>
+              }
             </div>
           </div>
         </div>
@@ -257,33 +213,11 @@ export class EventsModerationComponent implements OnInit {
   }
 
   categoryLabel(category: string | null | undefined): string {
-    switch ((category ?? '').trim()) {
-      case 'competition':
-        return 'Competizione';
-      case 'training':
-        return 'Allenamento';
-      case 'workshop':
-        return 'Workshop';
-      case 'show':
-        return 'Spettacolo';
-      case 'open_gym':
-        return 'Open gym';
-      case 'jam':
-        return 'Jam';
-      default:
-        return category?.trim() || '—';
-    }
+    return eventCategoryLabel(category?.trim()) ?? '—';
   }
 
   costLabel(event: AdminEvent): string {
-    if (event.costo_amount != null && event.costo_amount > 0) {
-      const currency = (event.costo_currency || 'EUR').trim() || 'EUR';
-      return `${event.costo_amount} ${currency}`;
-    }
-    const label = (event.costo_label || '').trim().toUpperCase();
-    if (label === 'FREE') return 'Gratis';
-    if (label === 'PAID') return 'A pagamento';
-    return event.costo_label?.trim() || '—';
+    return eventCostLabel(event) ?? '—';
   }
 
   statusBadge(status: CommunityItemStatus): string {

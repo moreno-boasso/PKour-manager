@@ -68,13 +68,6 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'jams',
-        loadComponent: () =>
-          import('./features/jams/jams-moderation/jams-moderation.component').then(
-            (m) => m.JamsModerationComponent
-          ),
-      },
-      {
         path: 'bans',
         loadComponent: () =>
           import('./features/bans/community-bans/community-bans.component').then(
