@@ -11,6 +11,7 @@ import {
   CreateEventBody,
   CreateEventLocationInput,
 } from '../../../shared/models/admin.model';
+import { isEmailOrPhoneContact } from '../../../shared/app-labels';
 import { LocationPickerComponent } from './location-picker.component';
 
 const CATEGORIES: { value: AdminEventCategory; label: string }[] = [
@@ -76,7 +77,7 @@ const MAX_BANNER_BYTES = 8 * 1024 * 1024;
           <div>
             <label for="contatto">Contatto *</label>
             <input id="contatto" name="contatto" class="field" maxlength="200" required
-                   placeholder="email, telefono, @instagram…" [(ngModel)]="contatto" />
+                   placeholder="email o telefono" [(ngModel)]="contatto" />
           </div>
           <div>
             <label for="inizio">Inizio *</label>
@@ -272,6 +273,7 @@ export class EventCreateComponent implements OnInit {
   private validate(): string | null {
     if (!this.nome.trim()) return 'Il nome è obbligatorio';
     if (!this.contatto.trim()) return 'Il contatto è obbligatorio';
+    if (!isEmailOrPhoneContact(this.contatto)) return 'Il contatto deve essere un email o un telefono';
     if (!this.startsAt || !this.endsAt) return 'Inserisci data di inizio e fine';
     if (new Date(this.endsAt) <= new Date(this.startsAt)) return 'La fine deve essere successiva all’inizio';
     if (this.costoLabel() === 'PAID') {

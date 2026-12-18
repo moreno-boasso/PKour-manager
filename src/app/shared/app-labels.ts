@@ -136,6 +136,14 @@ export function contactHref(contatto: string): string | null {
   return externalHref(v);
 }
 
+export function isEmailOrPhoneContact(contatto: string): boolean {
+  const v = contatto.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return true;
+  if (!v || /[A-Za-z@]/.test(v)) return false;
+  const digits = v.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
+
 /** Users often omit the scheme on links: add https:// for display links. */
 export function externalHref(link: string | null | undefined): string | null {
   const v = (link ?? '').trim();
